@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <!-- 确保在手机上完美适配，禁止缩放 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>XP 家</title>
+    <style>
+        /* ==================== 样式层 (CSS) ==================== */
+        /* 基础重置与深色模式 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: #121212; /* 极简深色背景 */
+            color: #ffffff;
+            overflow: hidden; /* 防止滑动时页面跟着滚动 */
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 顶部导航栏 */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            border-bottom: 1px solid #333;
+        }
+
+        .fav-btn {
+            background: none;
+            border: none;
+            color: #ff4b4b;
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+
+        /* 核心卡片区域 */
+        main {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            padding: 20px;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 350px;
+            height: 60vh;
+            background-color: #1e1e1e;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            /* 针对触摸设备的优化：禁用原生平移，方便捕捉滑动事件 */
+            touch-action: none; 
+            transform-origin: 50% 100%;
+            user-select: none;
+        }
+
+        .card img {
+            width: 100%;
+            height: 65%;
+            object-fit: cover;
+            pointer-events: none; /* 防止图片自带的拖拽干扰 */
+        }
+
+        .card-info {
+            padding: 20px;
+            height: 35%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .card-title {
+            font-size: 1.8rem;
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #fff;
+        }
+
+        .card-desc {
+            font-size: 0.95rem;
+            color: #aaa;
+            line-height: 1.4;
+        }
+
+        /* 底部操作按钮 */
+        .controls {
+            display: flex;
+            justify-content: space-evenly;
+            padding: 20px;
+            padding-bottom: 40px;
+        }
+
+        .control-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            border: 2px solid #333;
+            background-color: #1e1e1e;
+            font-size: 2rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.2s, background-color 0.2s;
+        }
+
+        .control-btn:active {
+            transform: scale(0.9);
+            background-color: #333;
+        }
+
+        .btn-skip { color: #ff4b4b; }
+        .btn-like { color: #4cd964; }
+
+        /* 侧边栏（收藏夹） */
+        .sidebar {
+            position: fixed;
+            top: 0;
+            right: -100%; /* 默认藏在屏幕右侧 */
+            width: 80%;
+            max-width: 300px;
+            height: 100%;
+            background-color: #1e1e1e;
+            box-shadow: -5px 0 20px rgba(0,0,0,0.8);
+            transition: right 0.3s ease-in-out;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar.active {
+            right: 0; /* 滑出侧边栏 */
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sidebar-header h2 { font-size: 1.2rem; }
+        
+        .close-btn {
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .fav-list {
+            padding: 20px;
+            overflow-y: auto;
+            flex: 1;
+            list-style: none;
+        }
+
+        .fav-item {
+            padding: 15px;
+            background-color: #2a2a2a;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            border-left: 4px solid #ff4b4b;
+        }
+
+        .fav-item h3 { margin-bottom: 5px; font-size: 1.1rem;}
+        .fav-item p { font-size: 0.85rem; color: #aaa; }
+
+        /* XP 大王全屏提示 */
+        .king-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #121212;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 500;
+            display: none; /* 默认隐藏 */
+            flex-direction: column;
+        }
+
+        .king-text {
+            font-size: 3.5rem;
+            font-weight: 900;
+            /* 金色渐变文字效果 */
+            background: linear-gradient(45deg, #FFDF00, #D4AF37, #FF8C00);
+            -webkit-background-clip: text;
+            color: transparent;
+            text-align: center;
+            text-shadow: 0 5px 15px rgba(255, 215, 0, 0.3);
+            margin-bottom: 20px;
+        }
+
+        .reset-btn {
+            padding: 10px 20px;
+            background-color: #333;
+            color: #fff;
+            border: none;
+            border-radius: 20px;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 顶部 -->
+    <header>
+        <span>XP 家 ✨</span>
+        <button class="fav-btn" onclick="toggleSidebar()">💖 收藏夹</button>
+    </header>
+
+    <!-- 主体区域（用于放置卡片） -->
+    <main id="card-container">
+        <!-- 卡片会通过 JS 动态生成并插入这里 -->
+    </main>
+
+    <!-- 底部按钮 -->
+    <div class="controls">
+        <button class="control-btn btn-skip" onclick="handleAction('skip')">❌</button>
+        <button class="control-btn btn-like" onclick="handleAction('like')">💖</button>
+    </div>
+
+    <!-- 收藏侧边栏 -->
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h2>我的 XP 收藏</h2>
+            <button class="close-btn" onclick="toggleSidebar()">✖</button>
+        </div>
+        <ul class="fav-list" id="fav-list">
+            <!-- 收藏内容通过 JS 动态渲染 -->
+        </ul>
+    </div>
+
+    <!-- XP 大王提示层 -->
+    <div class="king-overlay" id="king-overlay">
+        <div class="king-text">你是 XP 大王！</div>
+        <button class="reset-btn" onclick="resetData()">清除缓存重新开始</button>
+    </div>
+
+    <script>
+        /* ==================== 逻辑层 (JavaScript) ==================== */
+
+        // 1. 云端数据库（20个预设数据）
+        const xpDatabase =[
+            { id: 1, name: "异色瞳", desc: "双眼拥有不同颜色的瞳孔，自带神秘的奇幻色彩。" },
+            { id: 2, name: "ASMR", desc: "颅内高潮，通过轻语和白噪音带来的极致身心放松。" },
+            { id: 3, name: "绝对领域", desc: "短裙与过膝袜之间那段若隐若现的白皙肌肤，是神圣不可侵犯的领域。" },
+            { id: 4, name: "兽耳", desc: "毛茸茸的猫耳或犬耳，让人忍不住想伸手摸摸头。" },
+            { id: 5, name: "恋足", desc: "对足部、高跟鞋或丝袜有着特殊的欣赏与审美迷恋。" },
+            { id: 6, name: "黑长直", desc: "黑色长直发，代表着传统、优雅与清纯的东方美。" },
+            { id: 7, name: "白毛", desc: "银白色的头发，通常伴随着高冷、神秘或病弱的迷人属性。" },
+            { id: 8, name: "双马尾", desc: "分列两侧的马尾辫，傲娇属性的绝对标配。" },
+            { id: 9, name: "眼镜控", desc: "知性与智慧的象征，摘下眼镜时往往伴随极大的反差萌。" },
+            { id: 10, name: "女仆装", desc: "经典的黑白相间蕾丝裙，‘主人，欢迎回家’。" },
+            { id: 11, name: "巫女服", desc: "红白相间的传统神社服饰，神圣、纯洁且充满仪式感。" },
+            { id: 12, name: "泪痣", desc: "眼角的一点痣，平添几分妩媚与惹人怜爱的气质。" },
+            { id: 13, name: "虎牙", desc: "笑起来微微露出的小尖牙，俏皮活泼又可爱。" },
+            { id: 14, name: "裤袜", desc: "紧紧包裹腿部的丝袜，完美勾勒腿部曲线的终极武器。" },
+            { id: 15, name: "旗袍", desc: "修身的东方传统服饰，完美展现身材的S型曲线。" },
+            { id: 16, name: "哥特萝莉", desc: "暗黑与甜美的极致结合，充满华丽的蕾丝与繁复的褶皱。" },
+            { id: 17, name: "病娇", desc: "对某人抱有极度扭曲的爱意，极度专一但也伴随着危险。" },
+            { id: 18, name: "傲娇", desc: "平常高傲冷漠嘴硬，但内心其实很容易害羞和心软。" },
+            { id: 19, name: "机娘", desc: "机械与少女的结合，冰冷金属与柔软肌肤的奇妙碰撞。" },
+            { id: 20, name: "精灵耳", desc: "尖尖的长耳朵，带有一丝高贵、优雅与奇幻色彩。" }
+        ];
+
+        // 2. 本地数据初始化
+        // 尝试从 localStorage 读取数据，如果没有则初始化为空数组
+        let seenXPs = JSON.parse(localStorage.getItem('seenXPs')) ||[];
+        let likedXPs = JSON.parse(localStorage.getItem('likedXPs')) ||[];
+
+        let currentXP = null; // 当前展示的 XP
+        let cardElement = null; // 当前卡片的 DOM 元素
+
+        // 3. 核心功能：获取下一个未看过的 XP
+        function getNextXP() {
+            // 过滤出还没有被看过的 XP
+            const unseenXPs = xpDatabase.filter(xp => !seenXPs.includes(xp.id));
+            
+            if (unseenXPs.length === 0) {
+                // 如果全部滑完了，触发“大王逻辑”
+                showKingOverlay();
+                return null;
+            }
+            
+            // 随机抽取一个未看过的（也可以按顺序，这里使用随机增加趣味性）
+            const randomIndex = Math.floor(Math.random() * unseenXPs.length);
+            return unseenXPs[randomIndex];
+        }
+
+        // 4. UI 渲染：创建并显示卡片
+        function renderCard() {
+            const container = document.getElementById('card-container');
+            currentXP = getNextXP();
+
+            if (!currentXP) return; // 如果没有数据了，停止渲染
+
+            // 创建卡片 DOM
+            cardElement = document.createElement('div');
+            cardElement.className = 'card';
+            
+            // 使用 picsum.photos 占位图服务，根据 XP id 生成固定的随机高清图
+            const imageUrl = `https://picsum.photos/seed/${currentXP.id + 100}/400/600`;
+
+            cardElement.innerHTML = `
+                <img src="${imageUrl}" alt="XP图片">
+                <div class="card-info">
+                    <div class="card-title">${currentXP.name}</div>
+                    <div class="card-desc">${currentXP.desc}</div>
+                </div>
+            `;
+
+            container.appendChild(cardElement);
+
+            // 绑定滑动事件
+            bindSwipeEvents(cardElement);
+        }
+
+        // 5. 交互层：处理按钮点击和滑动结束
+        function handleAction(action) {
+            if (!currentXP || !cardElement) return;
+
+            // 记录已看
+            seenXPs.push(currentXP.id);
+
+            // 如果是喜欢，存入收藏夹
+            if (action === 'like') {
+                likedXPs.push(currentXP);
+                renderFavList(); // 更新侧边栏
+            }
+
+            // 数据持久化保存到本地
+            localStorage.setItem('seenXPs', JSON.stringify(seenXPs));
+            localStorage.setItem('likedXPs', JSON.stringify(likedXPs));
+
+            // 执行卡片飞出动画
+            animateCardFlyOut(action);
+        }
+
+        // 卡片飞出动画
+        function animateCardFlyOut(action) {
+            // 根据 like 或 skip 决定飞出的方向和旋转角度
+            const moveX = action === 'like' ? window.innerWidth : -window.innerWidth;
+            const rotate = action === 'like' ? 30 : -30;
+
+            cardElement.style.transition = 'transform 0.4s ease-out, opacity 0.4s ease-out';
+            cardElement.style.transform = `translateX(${moveX}px) rotate(${rotate}deg)`;
+            cardElement.style.opacity = '0';
+
+            const oldCard = cardElement;
+            cardElement = null; // 解绑当前引用
+
+            // 动画结束后移除 DOM，并渲染下一张
+            setTimeout(() => {
+                oldCard.remove();
+                renderCard();
+            }, 400);
+        }
+
+        // 6. 交互层：触屏滑动逻辑 (Touch Events / Mouse Events)
+        function bindSwipeEvents(card) {
+            let startX = 0;
+            let currentX = 0;
+            let isDragging = false;
+
+            // 统一处理开始、移动、结束
+            const startDrag = (x) => {
+                startX = x;
+                isDragging = true;
+                card.style.transition = 'none'; // 拖拽时取消动画，让手感跟随
+            };
+
+            const moveDrag = (x) => {
+                if (!isDragging) return;
+                currentX = x - startX;
+                // 计算旋转角度（滑动越远，旋转越大）
+                const rotate = currentX * 0.05;
+                card.style.transform = `translateX(${currentX}px) rotate(${rotate}deg)`;
+            };
+
+            const endDrag = () => {
+                if (!isDragging) return;
+                isDragging = false;
+                card.style.transition = 'transform 0.3s ease';
+
+                // 判断滑动距离是否触发阈值（100px）
+                if (currentX > 100) {
+                    handleAction('like');
+                } else if (currentX < -100) {
+                    handleAction('skip');
+                } else {
+                    // 没有滑够距离，弹回原位
+                    card.style.transform = 'translateX(0) rotate(0)';
+                }
+                currentX = 0;
+            };
+
+            // 触摸事件 (手机)
+            card.addEventListener('touchstart', (e) => startDrag(e.touches[0].clientX));
+            card.addEventListener('touchmove', (e) => moveDrag(e.touches[0].clientX));
+            card.addEventListener('touchend', endDrag);
+
+            // 鼠标事件 (电脑端调试用)
+            card.addEventListener('mousedown', (e) => startDrag(e.clientX));
+            window.addEventListener('mousemove', (e) => moveDrag(e.clientX));
+            window.addEventListener('mouseup', endDrag);
+        }
+
+        // 7. 展示层：侧边栏逻辑
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('active');
+        }
+
+        function renderFavList() {
+            const favList = document.getElementById('fav-list');
+            favList.innerHTML = ''; // 清空重新渲染
+            
+            if (likedXPs.length === 0) {
+                favList.innerHTML = '<p style="color:#aaa; text-align:center; margin-top: 20px;">还没有收藏任何 XP 哦~快去右滑吧！</p>';
+                return;
+            }
+
+            // 遍历并生成列表
+            likedXPs.forEach(xp => {
+                const li = document.createElement('li');
+                li.className = 'fav-item';
+                li.innerHTML = `
+                    <h3>${xp.name}</h3>
+                    <p>${xp.desc}</p>
+                `;
+                favList.appendChild(li);
+            });
+        }
+
+        // 8. 大王逻辑
+        function showKingOverlay() {
+            document.getElementById('king-overlay').style.display = 'flex';
+            // 隐藏底部按钮
+            document.querySelector('.controls').style.display = 'none';
+        }
+
+        // 重置游戏（方便你反复测试）
+        function resetData() {
+            localStorage.removeItem('seenXPs');
+            localStorage.removeItem('likedXPs');
+            location.reload(); // 刷新页面
+        }
+
+        // ==================== 初始化执行 ====================
+        window.onload = () => {
+            renderFavList(); // 先渲染一遍收藏夹
+            renderCard();    // 渲染第一张卡片
+        };
+
+    </script>
+</body>
+</html>
